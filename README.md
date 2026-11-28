@@ -47,7 +47,7 @@ The language selector supports English, Hindi, and Kannada using the app's built
 ## Deploying on Vercel
 1. Push this project to GitHub. Keep `.env`, local databases, uploads, virtual environments, and build outputs out of the repository; the root `.gitignore` and `.vercelignore` exclude these local files.
 2. Create a Supabase project and run `supabase_schema.sql` in its SQL Editor. Vercel functions have temporary local storage, so this deployment requires a reachable Supabase database; the app fails at startup if Supabase is missing or unavailable.
-3. Import the GitHub repository into Vercel. Select the folder containing `app.py` and `requirements.txt` as the root directory. Vercel detects the Flask app; `pyproject.toml` runs `build_vercel.py` to copy static assets into Vercel's `public` directory.
+3. Import the GitHub repository into Vercel. Select the folder containing `app.py` and `requirements.txt` as the root directory. Vercel detects the Flask app and installs its runtime dependencies from `pyproject.toml`; its build script runs `build_vercel.py` to copy static assets into Vercel's `public` directory.
 4. Add these server-side environment variables in the Vercel project settings for Production and Preview: `SUPABASE_URL`, `SUPABASE_KEY`, `FLASK_SECRET_KEY` (a new random value), and `GEMINI_API_KEY`. `GEMINI_MODEL` and `GEMINI_TTS_MODEL` are optional. Redeploy after adding or changing variables. Do not upload `.env` or enter secrets in browser code.
 5. Test sign-in, a database-backed update, static CSS/JavaScript, OCR, chat, and speech from the deployed site. The initial Supabase database is separate from local demo SQLite data; create production accounts in Supabase instead of using demo credentials.
 

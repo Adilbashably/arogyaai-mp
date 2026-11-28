@@ -1,2 +1,12 @@
+[project]
+name = "arogya-ai-portal"
+version = "0.1.0"
+dependencies = [
+    "Flask==3.0.3",
+    "requests==2.32.2",
+    "python-dotenv==0.21.0",
+    "Pillow==10.3.0",
+]
+
 [tool.vercel.scripts]
 build = "python build_vercel.py"
