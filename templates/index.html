@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arogya AI – Elderly Care Portal</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body class="font-large" data-login-role="{{ login_role|default('') }}">
+  <div id="appRoot" class="app-shell">
+    <!-- Top Accessibility & Emergency Header -->
+    <header class="topbar">
+      <div class="brand-wrap" id="brandHomeTrigger" role="button" tabindex="0" title="Go to Home Page">
+        <div class="brand-logo" aria-hidden="true">❤️</div>
+        <div>
+          <h1 class="brand-title" data-i18n="app_title">Arogya AI</h1>
+          <p class="brand-sub" data-i18n="app_subtitle">Elderly Care Portal</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control-group" role="group" aria-label="Language">
+          <label for="langSelect" class="sr-only">Language</label>
+          <select id="langSelect" class="pill-select">
+            <option value="en">English</option>
+            <option value="kn">ಕನ್ನಡ (Kannada)</option>
+            <option value="hi">हिन्दी (Hindi)</option>
+          </select>
+        </div>
+
+        <div class="control-group font-controls" role="group" aria-label="Text Size">
+          <button type="button" class="pill-btn" data-font="normal" title="Normal Text">A</button>
+          <button type="button" class="pill-btn active" data-font="large" title="Large Text">A+</button>
+          <button type="button" class="pill-btn" data-font="xlarge" title="Extra Large Text">A++</button>
+          <button type="button" class="pill-btn" data-font="huge" title="Huge Text">A+++</button>
+        </div>
+
+        <button type="button" id="voiceGuideToggle" class="pill-btn voice-on" title="Toggle Spoken Guidance">
+          🔊 <span data-i18n="voice_on">Voice Guide: ON</span>
+        </button>
+
+        <button type="button" id="navHomeBtn" class="pill-btn">🏠 <span data-i18n="home_btn">Home</span></button>
+        <button type="button" id="navLoginBtn" class="pill-btn">🔐 <span data-i18n="login_tab">Sign In</span></button>
+
+        <button type="button" id="emergencyBtn" class="sos-btn" aria-label="Emergency 108 SOS">
+          🚨 <span data-i18n="sos_btn">108 SOS</span>
+        </button>
+
+        <button type="button" id="logoutBtn" class="pill-btn hidden">
+          🚪 <span data-i18n="logout">Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Collapsible / Shrinkable Voice Guide Floating Widget (Replay & Stop Voice) -->
+    <div id="speechBanner" class="speech-widget hidden" role="status" aria-live="polite">
+      <button type="button" id="speechCompactIcon" class="speech-compact-btn hidden" title="Expand Voice Controls (Replay / Stop)">
+        🔊
+      </button>
+      <div id="speechExpandedBox" class="speech-expanded-box">
+        <div class="speech-expanded-head" id="speechToggleArea" title="Click to shrink into small icon">
+          <span>🔊 <strong data-i18n="voice_guide_title">Voice Guide</strong></span>
+          <button type="button" id="shrinkSpeechBtn" class="mini-btn" title="Shrink to icon">➖ <span data-i18n="shrink_btn">Shrink</span></button>
+        </div>
+        <div id="speechBannerMsg" class="speech-banner-msg"></div>
+        <div class="speech-banner-actions">
+          <button type="button" id="replayGuideBtn" class="mini-btn">🔁 <span data-i18n="replay">Replay</span></button>
+          <button type="button" id="stopSpeechBtn" class="mini-btn danger-outline">⏹️ <span data-i18n="stop_voice">Stop Voice</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOME PAGE VIEW -->
+    <main id="homeView" class="home-container">
+      <section class="hero-card">
+        <div class="hero-content">
+          <span class="hero-pill" data-i18n="hero_pill">Senior-Friendly • Voice-Assisted • 24/7 Care</span>
+          <h2 data-i18n="home_hero_title">Simple, Compassionate Healthcare for Elderly Citizens</h2>
+          <p class="hero-desc" data-i18n="home_hero_desc">
+            Arogya AI brings health tracking, voice-to-talk doctor &amp; AI chatbot consultations, OCR prescription reading, nearby free hospital meals with Google Maps directions, and instant 108 emergency SOS into one easy portal.
+          </p>
+          <div class="hero-actions">
+            <button type="button" id="homeLoginBtn" class="primary-btn">🔐 Sign In</button>
+            <button type="button" id="homeRegisterBtn" class="secondary-btn">📝 <span data-i18n="register_tab">New Patient Sign Up</span></button>
+            <button type="button" id="homeListenBtn" class="secondary-btn">🔊 <span data-i18n="listen_intro">Listen Guide</span></button>
+          </div>
+        </div>
+        <div class="hero-highlights">
+          <div class="highlight-box">💛 <strong data-i18n="feat_checkin">6-Hour Daily Check-In</strong><br /><small data-i18n="feat_checkin_d">Auto popup on login, shared with doctors &amp; admin</small></div>
+          <div class="highlight-box">🎙️ <strong data-i18n="feat_voice">Voice-to-Talk AI &amp; Doctor</strong><br /><small data-i18n="feat_voice_d">Speak naturally in English, Hindi, or Bengali</small></div>
+          <div class="highlight-box">🚨 <strong data-i18n="feat_sos">Instant 108 SOS</strong><br /><small data-i18n="feat_sos_d">Alerts assigned doctors, admin &amp; dials 108</small></div>
+        </div>
+      </section>
+
+      <section class="home-features-grid">
+        <article class="feature-tile">
+          <div class="feature-icon">❤️</div>
+          <h3 data-i18n="mod_health">My Health</h3>
+          <p data-i18n="home_f1">Track Blood Pressure, Blood Sugar, Heart Rate, assigned doctors, and request or confirm appointments.</p>
+        </article>
+        <article class="feature-tile">
+          <div class="feature-icon">🤖</div>
+          <h3 data-i18n="mod_chatbot">AI Health Chat</h3>
+          <p data-i18n="home_f2">Smart voice chatbot that knows your latest BP, tablets, appointments, and answers aloud.</p>
+        </article>
+        <article class="feature-tile">
+          <div class="feature-icon">🩺</div>
+          <h3 data-i18n="mod_doctor">Talk to Doctor</h3>
+          <p data-i18n="home_f3">Speak or message your assigned doctors directly, plus doctor-to-doctor specialist coordination.</p>
+        </article>
+        <article class="feature-tile">
+          <div class="feature-icon">💊</div>
+          <h3 data-i18n="mod_medicine">Medicine &amp; Reports</h3>
+          <p data-i18n="home_f4">Scan medicine strips &amp; prescriptions with OCR to hear dosage instructions in simple words.</p>
+        </article>
+        <article class="feature-tile">
+          <div class="feature-icon">🍲</div>
+          <h3 data-i18n="mod_food">Free Hospital Food</h3>
+          <p data-i18n="home_f5">Find verified free or low-cost meal counters near hospitals with 1-click Google Maps directions.</p>
+        </article>
+        <article class="feature-tile">
+          <div class="feature-icon">🛡️</div>
+          <h3 data-i18n="home_f6_t">Doctor &amp; Admin Care Team</h3>
+          <p data-i18n="home_f6">Doctors monitor tablets, reports &amp; BP; Admin manages doctors, patients &amp; food counters.</p>
+        </article>
+      </section>
+    </main>
+
+    <!-- LOGIN / REGISTER VIEW -->
+    <main id="authView" class="auth-container hidden">
+      <section class="auth-card">
+        <div class="auth-top-row">
+          <button type="button" id="backToHomeBtn" class="mini-btn">← <span data-i18n="back_home">Back to Home</span></button>
+          <button type="button" id="speakWelcomeBtn" class="mini-btn">🔊 <span data-i18n="listen_intro">Listen Instructions</span></button>
+        </div>
+
+        <div class="auth-header">
+          <h2 id="authRoleTitle">Sign In to Arogya AI</h2>
+          <p id="authRoleDesc">Patient, Doctor, and Admin Portal Login</p>
+        </div>
+
+        <div class="auth-tabs">
+          <button type="button" id="tabLoginBtn" class="auth-tab active" data-i18n="login_tab">Sign In</button>
+          <button type="button" id="tabRegisterBtn" class="auth-tab" data-i18n="register_tab">New Patient</button>
+        </div>
+
+        <form id="loginForm" class="stack-form">
+          <label>
+            <span>Sign in as</span>
+            <select id="loginRoleSelect" required>
+              <option value="">Choose account type</option>
+              <option value="patient">Patient</option>
+              <option value="doctor">Doctor</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label>
+            <span data-i18n="username_label">Username</span>
+            <input type="text" id="loginUsername" required placeholder="Enter your username" autocomplete="username" />
+          </label>
+          <label>
+            <span data-i18n="password_label">Password</span>
+            <input type="password" id="loginPassword" required placeholder="Enter password" autocomplete="current-password" />
+          </label>
+          <div id="loginError" class="error-box hidden"></div>
+          <button type="submit" class="primary-btn full-width" data-i18n="login_btn">Sign In to Portal</button>
+        </form>
+
+        <form id="registerForm" class="stack-form hidden">
+          <label>
+            <span data-i18n="full_name">Full Name</span>
+            <input type="text" id="regFullName" required placeholder="e.g. Kamala Devi" />
+          </label>
+          <div class="grid-2">
+            <label>
+              <span data-i18n="username_label">Username</span>
+              <input type="text" id="regUsername" required placeholder="kamala" />
+            </label>
+            <label>
+              <span data-i18n="password_label">Password</span>
+              <input type="password" id="regPassword" required placeholder="1234" />
+            </label>
+          </div>
+          <div class="grid-2">
+            <label>
+              <span data-i18n="age_label">Age</span>
+              <input type="number" id="regAge" value="68" min="18" max="120" />
+            </label>
+            <label>
+              <span data-i18n="phone_label">Phone</span>
+              <input type="text" id="regPhone" placeholder="+91-98..." />
+            </label>
+          </div>
+          <label>
+            <span data-i18n="conditions_label">Health Conditions</span>
+            <input type="text" id="regConditions" placeholder="e.g. Blood Pressure, Diabetes" />
+          </label>
+          <div id="registerError" class="error-box hidden"></div>
+          <button type="submit" class="primary-btn full-width" data-i18n="create_account">Create Patient Account</button>
+        </form>
+
+        <div class="demo-box">
+          <p class="demo-title" data-i18n="quick_demo">Quick Demo Accounts (1-Click Sign In):</p>
+          <div class="demo-grid">
+            <button type="button" class="demo-chip" data-role="patient" data-user="patient1" data-pass="1234">👴 Patient: Ramesh (1234)</button>
+            <button type="button" class="demo-chip" data-role="patient" data-user="patient2" data-pass="1234">👵 Patient: Meera (1234)</button>
+            <button type="button" class="demo-chip" data-role="doctor" data-user="doc1" data-pass="1234">🩺 Doctor: Dr. Ananya (1234)</button>
+            <button type="button" class="demo-chip" data-role="doctor" data-user="doc2" data-pass="1234">🩺 Doctor: Dr. Rajesh (1234)</button>
+            <button type="button" class="demo-chip" data-role="admin" data-user="admin" data-pass="admin123">🛡️ Admin (admin123)</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PATIENT PORTAL -->
+    <main id="patientView" class="portal-main hidden">
+      <section class="status-strip" id="patientStatusStrip">
+        <div class="status-strip-info">
+          <span class="status-avatar">👴</span>
+          <div>
+            <strong id="patientWelcomeName">Welcome</strong>
+            <div id="feelingBadgeLine" class="feeling-badge-line"></div>
+          </div>
+        </div>
+        <div class="status-strip-actions">
+          <button type="button" id="openFeelingBtn" class="secondary-btn">💛 <span data-i18n="checkin_btn">Daily Check-In</span></button>
+        </div>
+      </section>
+
+      <nav class="module-grid" aria-label="Patient Modules">
+        <button type="button" class="module-card active" data-module="my_health">
+          <span class="module-icon">❤️</span>
+          <span class="module-name" data-i18n="mod_health">My Health</span>
+          <span class="module-hint" data-i18n="mod_health_short">BP, Doctor &amp; Visits</span>
+        </button>
+        <button type="button" class="module-card" data-module="ai_chatbot">
+          <span class="module-icon">🤖</span>
+          <span class="module-name" data-i18n="mod_chatbot">AI Health Chat</span>
+          <span class="module-hint" data-i18n="mod_chatbot_short">Smart Voice AI</span>
+        </button>
+        <button type="button" class="module-card" data-module="talk_doctor">
+          <span class="module-icon">🩺</span>
+          <span class="module-name" data-i18n="mod_doctor">Talk to Doctor</span>
+          <span class="module-hint" data-i18n="mod_doctor_short">Voice &amp; Text Chat</span>
+        </button>
+        <button type="button" class="module-card" data-module="medicine_reports">
+          <span class="module-icon">💊</span>
+          <span class="module-name" data-i18n="mod_medicine">Medicine &amp; Reports</span>
+          <span class="module-hint" data-i18n="mod_medicine_short">OCR Scan &amp; Tablets</span>
+        </button>
+        <button type="button" class="module-card" data-module="hospital_food">
+          <span class="module-icon">🍲</span>
+          <span class="module-name" data-i18n="mod_food">Free Hospital Food</span>
+          <span class="module-hint" data-i18n="mod_food_short">Food &amp; Google Maps</span>
+        </button>
+      </nav>
+
+      <!-- MODULE 1: MY HEALTH -->
+      <section id="panel_my_health" class="module-panel">
+        <div class="panel-header">
+          <div>
+            <h2>❤️ <span data-i18n="mod_health">My Health</span></h2>
+            <p class="panel-sub" data-i18n="health_sub">View your blood pressure, assigned doctors, and appointments.</p>
+          </div>
+          <button type="button" class="speak-section-btn" data-speak-module="my_health">🔊 <span data-i18n="read_aloud">Read Aloud</span></button>
+        </div>
+
+        <div class="cards-2">
+          <div class="info-card">
+            <h3 data-i18n="assigned_doctor_title">Your Assigned Doctors</h3>
+            <div id="assignedDoctorCard" class="list-stack"></div>
+          </div>
+
+          <div class="info-card">
+            <h3 data-i18n="patient_profile_title">Your Health Profile</h3>
+            <div id="patientProfileCard"></div>
+          </div>
+        </div>
+
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>Latest Doctor-Recorded Vitals</h3>
+            <div id="patientLatestVitals" class="vitals-overview" aria-live="polite"></div>
+            <p class="panel-sub">Only your doctor can add or update these readings.</p>
+          </div>
+
+          <div class="info-card">
+            <h3 data-i18n="book_visit_title">Request Doctor Appointment</h3>
+            <form id="appointmentForm" class="stack-form">
+              <label><span data-i18n="select_doctor">Choose Doctor</span><select id="apptDoctorSelect"></select></label>
+              <label><span data-i18n="preferred_time">Preferred Date &amp; Time</span><input type="text" id="apptTime" required placeholder="e.g. Monday, 10:00 AM" /></label>
+              <label><span data-i18n="visit_reason">Reason</span><input type="text" id="apptReason" required placeholder="e.g. Monthly BP checkup" /></label>
+              <button type="submit" class="primary-btn" data-i18n="request_visit">Request Appointment</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="cards-2">
+          <div class="info-card">
+            <h3 data-i18n="recent_readings">Recent Health Readings</h3>
+            <div id="healthMetricsList" class="list-stack"></div>
+          </div>
+          <div class="info-card">
+            <h3 data-i18n="my_appointments">Appointments</h3>
+            <div id="appointmentsList" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE 2: AI HEALTH CHATBOT (ENHANCED + VOICE TO TALK) -->
+      <section id="panel_ai_chatbot" class="module-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>🤖 <span data-i18n="mod_chatbot">AI Health Chat</span></h2>
+            <p class="panel-sub" data-i18n="chatbot_sub">Smart assistant aware of your BP, tablets, and appointments. Speak or type anytime.</p>
+          </div>
+          <div class="header-actions">
+            <label class="toggle-chip">
+              <input type="checkbox" id="botAutoSpeak" checked />
+              <span data-i18n="auto_speak">Auto-Speak Replies</span>
+            </label>
+            <button type="button" class="speak-section-btn" data-speak-module="ai_chatbot">🔊 <span data-i18n="how_to_use">How to Use</span></button>
+          </div>
+        </div>
+
+        <div class="quick-chips">
+          <button type="button" class="chip-btn bot-quick" data-q="What was my last BP and blood sugar reading?">💓 My Last BP &amp; Sugar</button>
+          <button type="button" class="chip-btn bot-quick" data-q="List my current medicines and, for each one, tell me the recorded timing and common purpose.">💊 Medicines &amp; Schedule</button>
+          <button type="button" class="chip-btn bot-quick" data-q="When is my next appointment? Tell me the date, time, doctor, reason, and status. If none is scheduled, tell me that.">📅 Next Appointment</button>
+          <button type="button" class="chip-btn bot-quick" data-q="Who are my assigned doctors and how can I contact them through this portal?">🩺 My Doctors</button>
+          <button type="button" class="chip-btn bot-quick" data-q="What is my daily feeling status?">💛 My Check-In Status</button>
+          <button type="button" class="chip-btn bot-quick" data-q="Help me prepare a few questions to ask my doctor at my next visit.">📝 Questions for My Doctor</button>
+          <button type="button" class="chip-btn bot-quick" data-q="Give me healthy senior diet tips">🥗 Senior Diet Tips</button>
+          <button type="button" class="chip-btn bot-quick" data-q="Where can I find free hospital food nearby?">🍲 Free Food Help</button>
+        </div>
+
+        <div id="chatbotMessages" class="chat-window" aria-live="polite"></div>
+        <div id="chatbotError" class="error-box hidden"></div>
+
+        <form id="chatbotForm" class="chat-compose">
+          <button type="button" id="botMicBtn" class="mic-btn" title="Speak to AI Chatbot">
+            🎤 <span data-i18n="speak_btn">Speak</span>
+          </button>
+          <input type="text" id="chatbotInput" placeholder="Ask Gemini anything, or tap Speak..." />
+          <button type="submit" class="primary-btn" data-i18n="send_btn">Send</button>
+        </form>
+      </section>
+
+      <!-- MODULE 3: TALK TO DOCTOR (MULTI-DOCTOR + VOICE TO TALK) -->
+      <section id="panel_talk_doctor" class="module-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>🩺 <span data-i18n="mod_doctor">Talk to Doctor</span></h2>
+            <p id="talkDoctorHeaderName" class="panel-sub"></p>
+          </div>
+          <div class="header-actions">
+            <select id="patientTalkDoctorSelect" class="pill-select"></select>
+            <label class="toggle-chip">
+              <input type="checkbox" id="docAutoSpeak" checked />
+              <span data-i18n="auto_speak_doc">Speak Doctor Replies</span>
+            </label>
+            <button type="button" class="speak-section-btn" data-speak-module="talk_doctor">🔊 <span data-i18n="how_to_use">How to Use</span></button>
+          </div>
+        </div>
+
+        <div id="patientDoctorMessages" class="chat-window" aria-live="polite"></div>
+
+        <form id="patientDoctorForm" class="chat-compose">
+          <button type="button" id="docChatMicBtn" class="mic-btn" title="Voice Typing to Doctor">
+            🎤 <span data-i18n="speak_btn">Speak</span>
+          </button>
+          <input type="text" id="patientDoctorInput" placeholder="Tap Speak to voice-type or write to your doctor..." />
+          <button type="submit" class="primary-btn" data-i18n="send_btn">Send</button>
+        </form>
+      </section>
+
+      <!-- MODULE 4: MEDICINE & REPORTS (OCR + AI) -->
+      <section id="panel_medicine_reports" class="module-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>💊 <span data-i18n="mod_medicine">Medicine &amp; Reports</span></h2>
+            <p class="panel-sub" data-i18n="med_sub">Upload a medicine label or prescription to read it in simple words and hear it aloud.</p>
+          </div>
+          <button type="button" class="speak-section-btn" data-speak-module="medicine_reports">🔊 <span data-i18n="how_to_use">How to Use</span></button>
+        </div>
+
+        <div class="info-card">
+          <form id="ocrForm" class="stack-form">
+            <label>
+              <span data-i18n="presc_title">Report / Medicine Title</span>
+              <input type="text" id="ocrTitle" placeholder="e.g. Morning BP &amp; Sugar Prescription" />
+            </label>
+            <div class="grid-2">
+              <label class="file-drop">
+                <span>📷 <span data-i18n="upload_photo">Upload Prescription / Medicine Photo</span></span>
+                <input type="file" id="ocrFile" accept="image/*" />
+              </label>
+              <div class="sample-btns">
+                <span class="small-label" data-i18n="try_sample">Or try a sample prescription:</span>
+                <div class="row-wrap">
+                  <button type="button" class="secondary-btn sample-ocr-btn" data-sample="prescription_diabetes_bp.png">📄 Sample BP &amp; Sugar</button>
+                  <button type="button" class="secondary-btn sample-ocr-btn" data-sample="medicine_label_amlodipine.png">💊 Sample Amlodipine</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="ocrPreviewWrap" class="hidden ocr-preview">
+              <img id="ocrPreviewImg" alt="Prescription preview" />
+              <div id="ocrProgress" class="ocr-progress"></div>
+            </div>
+
+            <label>
+              <span data-i18n="ocr_text_label">Extracted / Typed Medicine Text</span>
+              <textarea id="ocrText" rows="4" placeholder="e.g. Tab Amlodipine 5mg - 1-0-0 (After Breakfast)"></textarea>
+            </label>
+
+            <button type="submit" id="analyzeOcrBtn" class="primary-btn">✨ <span data-i18n="analyze_btn">Scan &amp; Explain in Simple Words</span></button>
+          </form>
+          <div id="ocrResult" class="report-result hidden" aria-live="polite">
+            <h3>AI report explanation</h3>
+            <p id="ocrResultText"></p>
+            <small id="ocrResultSource"></small>
+          </div>
+        </div>
+
+        <h3 class="section-heading" data-i18n="saved_prescriptions">Your Simplified Prescriptions &amp; Tablets</h3>
+        <div id="prescriptionsList" class="list-stack"></div>
+      </section>
+
+      <!-- MODULE 5: FREE HOSPITAL FOOD (WITH GOOGLE MAPS DIRECTIONS) -->
+      <section id="panel_hospital_food" class="module-panel hidden">
+        <div class="panel-header">
+          <div>
+            <h2>🍲 <span data-i18n="mod_food">Free Hospital Food</span></h2>
+            <p class="panel-sub" data-i18n="food_sub">Find free or low-cost meal centers near hospitals with instant Google Maps directions.</p>
+          </div>
+          <button type="button" class="speak-section-btn" data-speak-module="hospital_food">🔊 <span data-i18n="how_to_use">How to Use</span></button>
+        </div>
+
+        <div class="food-filters">
+          <input type="text" id="foodSearchInput" placeholder="Search hospital, area, or food center..." />
+          <select id="foodCitySelect">
+            <option value="all">All Cities</option>
+          </select>
+        </div>
+
+        <div id="foodList" class="cards-2"></div>
+      </section>
+
+      <!-- Implicit Mobile Bottom Navigation (automatically shown on mobile viewports) -->
+      <nav class="mobile-bottom-nav" aria-label="Quick Mobile Navigation">
+        <button type="button" class="mob-nav-btn active" data-module="my_health">❤️<span data-i18n="mob_health">Health</span></button>
+        <button type="button" class="mob-nav-btn" data-module="ai_chatbot">🤖<span data-i18n="mob_bot">AI Chat</span></button>
+        <button type="button" class="mob-nav-btn" data-module="talk_doctor">🩺<span data-i18n="mob_doc">Doctor</span></button>
+        <button type="button" class="mob-nav-btn" data-module="medicine_reports">💊<span data-i18n="mob_med">Meds</span></button>
+        <button type="button" class="mob-nav-btn" data-module="hospital_food">🍲<span data-i18n="mob_food">Food</span></button>
+      </nav>
+    </main>
+
+    <!-- DOCTOR PORTAL -->
+    <main id="doctorView" class="portal-main hidden">
+      <section class="status-strip">
+        <div class="status-strip-info">
+          <span class="status-avatar">🩺</span>
+          <div>
+            <strong id="doctorWelcomeName">Doctor Dashboard</strong>
+            <div class="feeling-badge-line">Clinical Patient Tracker • Tablets &amp; Reports • Appointments • Doctor-to-Doctor Consult</div>
+          </div>
+        </div>
+        <button type="button" class="speak-section-btn" data-speak-module="doctor_portal">🔊 Guide</button>
+      </section>
+
+      <div id="doctorEmergencyBanner" class="emergency-alert-banner hidden" role="alert"></div>
+
+      <!-- Doctor Navigation Tabs -->
+      <div class="subtab-bar">
+        <button type="button" class="subtab-btn active" data-doctab="clinical">📋 Patient Care, Tablets &amp; BP</button>
+        <button type="button" class="subtab-btn" data-doctab="appointments">📅 Appointments &amp; Requests</button>
+        <button type="button" class="subtab-btn" data-doctab="chat_patient">🎙️ Talk to Patient</button>
+        <button type="button" class="subtab-btn" data-doctab="chat_peer">👩‍⚕️ Doctor-to-Doctor Consult</button>
+        <button type="button" class="subtab-btn" data-doctab="ai_assistant">🤖 AI Assistant</button>
+      </div>
+
+      <!-- Doc Tab 1: Patient Care, BP Update, Tablets, Reports, Daily Status -->
+      <section id="doctab_clinical" class="doc-tab-panel">
+        <div class="info-card">
+          <div class="modal-header">
+            <h3>👥 Select Assigned Patient</h3>
+            <select id="doctorClinicalPatientSelect" class="pill-select"></select>
+          </div>
+          <div id="doctorPatientsList" class="cards-2" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>💛 Daily Status (6h Lock) &amp; History</h3>
+            <div id="docSelectedFeelingBox" class="list-stack"></div>
+          </div>
+          <div class="info-card">
+            <h3>💓 Update Patient BP &amp; Vitals</h3>
+            <form id="docUpdateBpForm" class="stack-form">
+              <div class="grid-2">
+                <label><span>BP Systolic</span><input type="number" id="docBpSys" value="126" required /></label>
+                <label><span>BP Diastolic</span><input type="number" id="docBpDia" value="80" required /></label>
+              </div>
+              <div class="grid-2">
+                <label><span>Blood Sugar</span><input type="number" id="docSugar" placeholder="125" /></label>
+                <label><span>Heart Rate</span><input type="number" id="docHr" placeholder="74" /></label>
+              </div>
+              <label><span>Clinical Note</span><input type="text" id="docBpNote" placeholder="Checked during visit" /></label>
+              <button type="submit" class="primary-btn">Save Patient Vitals</button>
+            </form>
+            <div id="docSelectedMetricsList" class="list-stack" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>💊 Tablets Patient Is Consuming &amp; Prescriptions/Reports</h3>
+            <div id="docSelectedTabletsList" class="list-stack"></div>
+          </div>
+          <div class="info-card">
+            <h3>✍️ Prescribe Tablets / Add Medicine Instruction</h3>
+            <form id="docPrescribeForm" class="stack-form">
+              <label><span>Prescription Title</span><input type="text" id="docRxTitle" placeholder="e.g. Revised BP Regimen" required /></label>
+              <label><span>Medicines &amp; Dosage</span><textarea id="docRxText" rows="4" placeholder="Tab Amlodipine 5mg - 1-0-0 (After Breakfast)&#10;Tab Metformin 500mg - 1-0-1 (After Food)" required></textarea></label>
+              <button type="submit" class="primary-btn">Save Prescription for Patient</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Doc Tab 2: Appointments (Accept / Decline / Book New) -->
+      <section id="doctab_appointments" class="doc-tab-panel hidden">
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>📅 Patient Requests &amp; Confirmed Visits</h3>
+            <div id="doctorAppointmentsList" class="list-stack"></div>
+          </div>
+          <div class="info-card">
+            <h3>➕ Book Appointment for Patient</h3>
+            <form id="docBookApptForm" class="stack-form">
+              <label><span>Patient</span><select id="docBookApptPatient"></select></label>
+              <label><span>Date &amp; Time</span><input type="text" id="docBookApptTime" required placeholder="e.g. Wednesday, 11:30 AM" /></label>
+              <label><span>Reason / Purpose</span><input type="text" id="docBookApptReason" required placeholder="e.g. BP &amp; Tablet Review" /></label>
+              <label><span>Doctor Note</span><input type="text" id="docBookApptNote" placeholder="Bring latest reports" /></label>
+              <button type="submit" class="primary-btn">Book Confirmed Appointment</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Doc Tab 3: Talk to Patient -->
+      <section id="doctab_chat_patient" class="doc-tab-panel hidden">
+        <div class="info-card">
+          <div class="modal-header">
+            <h3>🎙️ Doctor–Patient Voice &amp; Text Chat</h3>
+            <select id="doctorChatPatientSelect" class="pill-select"></select>
+          </div>
+          <div id="doctorChatMessages" class="chat-window" style="margin:12px 0;"></div>
+          <form id="doctorReplyForm" class="chat-compose">
+            <button type="button" id="doctorReplyMicBtn" class="mic-btn">🎤 Speak</button>
+            <input type="text" id="doctorReplyInput" placeholder="Speak or type advice to patient..." />
+            <button type="submit" class="primary-btn">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Doc Tab 4: Doctor-to-Doctor Consultation -->
+      <section id="doctab_chat_peer" class="doc-tab-panel hidden">
+        <div class="info-card">
+          <div class="modal-header">
+            <h3>👩‍⚕️ Doctor-to-Doctor Consultation Chat</h3>
+            <select id="doctorPeerSelect" class="pill-select"></select>
+          </div>
+          <label style="margin:10px 0;">
+            <span>Patient Case Reference (Optional)</span>
+            <input type="text" id="peerPatientRef" placeholder="e.g. Ramesh Sharma - BP &amp; ECG review" />
+          </label>
+          <div id="doctorPeerMessages" class="chat-window" style="margin:12px 0;"></div>
+          <form id="doctorPeerForm" class="chat-compose">
+            <button type="button" id="doctorPeerMicBtn" class="mic-btn">🎤 Speak</button>
+            <input type="text" id="doctorPeerInput" placeholder="Consult fellow doctor by voice or text..." />
+            <button type="submit" class="primary-btn">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="doctab_ai_assistant" class="doc-tab-panel hidden">
+        <div class="info-card">
+          <div class="panel-header">
+            <div>
+              <h2>🤖 AI Assistant</h2>
+              <p class="panel-sub">Ask general questions or questions about your assigned patients and clinic workflow.</p>
+            </div>
+            <label class="toggle-chip"><input type="checkbox" id="doctorBotAutoSpeak" checked /> Speak replies</label>
+          </div>
+          <div id="doctorBotMessages" class="chat-window" aria-live="polite"></div>
+          <form id="doctorBotForm" class="chat-compose">
+            <button type="button" id="doctorBotMicBtn" class="mic-btn">🎤 Speak</button>
+            <input type="text" id="doctorBotInput" placeholder="Ask the AI assistant..." autocomplete="off" />
+            <button type="submit" class="primary-btn">Send</button>
+          </form>
+          <div id="doctorBotError" class="error-box hidden"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ADMIN PORTAL -->
+    <main id="adminView" class="portal-main hidden">
+      <section class="status-strip">
+        <div class="status-strip-info">
+          <span class="status-avatar">🛡️</span>
+          <div>
+            <strong id="adminWelcomeName">Admin Control Center</strong>
+            <div id="adminDbBadge" class="feeling-badge-line">Database Status</div>
+          </div>
+        </div>
+        <button type="button" class="speak-section-btn" data-speak-module="admin_portal">🔊 Guide</button>
+      </section>
+
+      <div id="adminEmergencyBanner" class="emergency-alert-banner hidden" role="alert"></div>
+
+      <div class="subtab-bar">
+        <button type="button" class="subtab-btn active" data-admintab="patients">📋 Track Patients &amp; Multi-Doctor</button>
+        <button type="button" class="subtab-btn" data-admintab="create">➕ Create Doctor / Patient</button>
+        <button type="button" class="subtab-btn" data-admintab="doctors">🩺 Manage Doctors</button>
+        <button type="button" class="subtab-btn" data-admintab="food">🍲 Manage Food Counters</button>
+        <button type="button" class="subtab-btn" data-admintab="reports">📊 Analytics &amp; Reports</button>
+        <button type="button" class="subtab-btn" data-admintab="assistant">🤖 AI Assistant</button>
+        <button type="button" class="subtab-btn" data-admintab="system">🚨 Alerts &amp; Supabase</button>
+      </div>
+
+      <!-- Admin Tab 1: Track Patients & Assign Multiple Doctors -->
+      <section id="admintab_patients" class="admin-tab-panel">
+        <div class="info-card">
+          <h3>📋 Patient Tracker — Daily Status, 6h Lock, Tablets, BP &amp; Multi-Doctor Assignment</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Patient Details</th>
+                  <th>Assigned Doctors (Multi-Select)</th>
+                  <th>Daily Feeling Status</th>
+                  <th>6-Hour Lock</th>
+                  <th>Vitals &amp; Tablets</th>
+                </tr>
+              </thead>
+              <tbody id="adminPatientsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Tab 2: Create Doctor & Patient -->
+      <section id="admintab_create" class="admin-tab-panel hidden">
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>🩺 Create New Doctor</h3>
+            <form id="adminCreateDoctorForm" class="stack-form">
+              <label><span>Doctor Full Name</span><input type="text" id="newDocName" required placeholder="e.g. Dr. Priya Nair" /></label>
+              <div class="grid-2">
+                <label><span>Username</span><input type="text" id="newDocUser" required placeholder="doc3" /></label>
+                <label><span>Password</span><input type="password" id="newDocPass" required placeholder="1234" /></label>
+              </div>
+              <div class="grid-2">
+                <label><span>Phone</span><input type="text" id="newDocPhone" placeholder="+91-98..." /></label>
+                <label><span>Specialization</span><input type="text" id="newDocSpec" placeholder="Geriatrics / Ortho" /></label>
+              </div>
+              <div id="createDocMsg" class="small-label"></div>
+              <button type="submit" class="primary-btn">Create Doctor Account</button>
+            </form>
+          </div>
+
+          <div class="info-card">
+            <h3>👴 Create New Patient</h3>
+            <form id="adminCreatePatientForm" class="stack-form">
+              <label><span>Patient Full Name</span><input type="text" id="newPatName" required placeholder="e.g. Mohan Lal" /></label>
+              <div class="grid-2">
+                <label><span>Username</span><input type="text" id="newPatUser" required placeholder="patient4" /></label>
+                <label><span>Password</span><input type="password" id="newPatPass" required placeholder="1234" /></label>
+              </div>
+              <div class="grid-2">
+                <label><span>Age</span><input type="number" id="newPatAge" value="70" /></label>
+                <label><span>Phone</span><input type="text" id="newPatPhone" placeholder="+91-98..." /></label>
+              </div>
+              <label><span>Medical Conditions</span><input type="text" id="newPatCond" placeholder="Diabetes, BP" /></label>
+              <div>
+                <strong style="font-size:0.88em;">Assign Doctors (Multiple Allowed):</strong>
+                <div id="newPatDoctorsCheckboxes" class="row-wrap" style="margin-top:6px;"></div>
+              </div>
+              <div id="createPatMsg" class="small-label"></div>
+              <button type="submit" class="primary-btn">Create Patient Account</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Tab 3: Manage Doctors -->
+      <section id="admintab_doctors" class="admin-tab-panel hidden">
+        <div class="info-card">
+          <h3>🩺 Registered Doctors Directory</h3>
+          <div id="adminDoctorsList" class="cards-2"></div>
+        </div>
+      </section>
+
+      <!-- Admin Tab 4: Add & Manage Free Food Counters -->
+      <section id="admintab_food" class="admin-tab-panel hidden">
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>➕ Add Free Hospital Food Counter</h3>
+            <form id="adminAddFoodForm" class="stack-form">
+              <label><span>Counter / Kitchen Name</span><input type="text" id="foodName" required placeholder="e.g. Seva Annapurna Center" /></label>
+              <label><span>Nearby Hospital</span><input type="text" id="foodHospital" required placeholder="e.g. Fortis / Apollo Hospital" /></label>
+              <label><span>Full Street Address</span><input type="text" id="foodAddress" required placeholder="e.g. Gate 2, Main Road" /></label>
+              <div class="grid-2">
+                <label><span>City</span><input type="text" id="foodCity" required placeholder="e.g. Bengaluru" /></label>
+                <label><span>Distance</span><input type="text" id="foodDist" value="0.3 km" /></label>
+              </div>
+              <div class="grid-2">
+                <label><span>Timings</span><input type="text" id="foodTimings" value="8:00 AM - 8:00 PM" /></label>
+                <label><span>Meal Cost</span><input type="text" id="foodCost" value="Free (Senior Citizens)" /></label>
+              </div>
+              <label><span>Meal Details</span><input type="text" id="foodDetails" placeholder="Hot rice, dal, roti, sabzi" /></label>
+              <label><span>Contact Phone</span><input type="text" id="foodPhone" placeholder="+91-..." /></label>
+              <div id="addFoodMsg" class="small-label"></div>
+              <button type="submit" class="primary-btn">Add Food Counter</button>
+              <button type="button" id="foodCancelEditBtn" class="secondary-btn hidden">Cancel Edit</button>
+            </form>
+          </div>
+
+          <div class="info-card">
+            <h3>🍲 Active Food Counters (with Google Maps)</h3>
+            <div id="adminFoodList" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin Tab 5: Reports -->
+      <section id="admintab_reports" class="admin-tab-panel hidden">
+        <div class="info-card">
+          <h3>📊 Patient, Doctor &amp; Service Overview</h3>
+          <p class="panel-sub">Current system snapshot. Patient health details remain available only to authorized care staff.</p>
+          <div id="adminReportCards" class="report-kpi-grid"></div>
+        </div>
+        <div class="info-card">
+          <h3>Patient Status</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Patient</th><th>Assigned Doctor(s)</th><th>Latest Check-In</th><th>Latest Vitals</th></tr></thead>
+              <tbody id="adminReportPatients"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="info-card">
+          <h3>Doctor Status</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Doctor</th><th>Status</th><th>Assigned Patients</th></tr></thead>
+              <tbody id="adminReportDoctors"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="admintab_assistant" class="admin-tab-panel hidden">
+        <div class="info-card">
+          <div class="panel-header">
+            <div>
+              <h2>🤖 AI Assistant</h2>
+              <p class="panel-sub">Ask general questions or questions about portal administration and system summaries.</p>
+            </div>
+            <label class="toggle-chip"><input type="checkbox" id="adminBotAutoSpeak" checked /> Speak replies</label>
+          </div>
+          <div id="adminBotMessages" class="chat-window" aria-live="polite"></div>
+          <form id="adminBotForm" class="chat-compose">
+            <button type="button" id="adminBotMicBtn" class="mic-btn">🎤 Speak</button>
+            <input type="text" id="adminBotInput" placeholder="Ask the AI assistant..." autocomplete="off" />
+            <button type="submit" class="primary-btn">Send</button>
+          </form>
+          <div id="adminBotError" class="error-box hidden"></div>
+        </div>
+      </section>
+
+      <!-- Admin Tab 6: Emergency Alerts & Supabase -->
+      <section id="admintab_system" class="admin-tab-panel hidden">
+        <div class="cards-2">
+          <div class="info-card">
+            <h3>🚨 Emergency 108 Alert Log</h3>
+            <div id="adminAlertsList" class="list-stack"></div>
+          </div>
+
+          <div class="info-card">
+            <h3>🗄️ Supabase Cloud Database Connection</h3>
+            <p class="panel-sub">Currently running on <strong id="supabaseModeText">Local SQLite</strong>. Enter your Supabase Project URL &amp; Key to sync with Supabase PostgreSQL.</p>
+            <form id="supabaseConfigForm" class="stack-form">
+              <label><span>Supabase URL</span><input type="url" id="sbUrlInput" placeholder="https://your-project.supabase.co" /></label>
+              <label><span>Supabase Key</span><input type="password" id="sbKeyInput" placeholder="eyJ..." /></label>
+              <div id="sbStatusMsg" class="small-label"></div>
+              <button type="submit" class="primary-btn">Connect &amp; Save Supabase</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: HOW ARE YOU FEELING? (6-Hour Lock) -->
+  <div id="feelingModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="feelingModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="feelingModalTitle">💛 <span data-i18n="feeling_title">How are you feeling today?</span></h2>
+        <button type="button" id="speakFeelingModalBtn" class="mini-btn">🔊 <span data-i18n="read_aloud">Read Aloud</span></button>
+      </div>
+
+      <div id="feelingUnlockedBody">
+        <p class="panel-sub" data-i18n="feeling_desc">Please select how you feel right now. This will be shared with your doctor &amp; admin and locked for the next 6 hours.</p>
+        <div class="feeling-grid">
+          <button type="button" class="feeling-choice selected" data-code="good" data-label="Feeling Good">
+            <span class="feeling-emoji">😊</span>
+            <span data-i18n="feel_good">Feeling Good</span>
+          </button>
+          <button type="button" class="feeling-choice" data-code="okay" data-label="Feeling Okay">
+            <span class="feeling-emoji">😐</span>
+            <span data-i18n="feel_okay">Feeling Okay / Tired</span>
+          </button>
+          <button type="button" class="feeling-choice" data-code="unwell" data-label="Not Feeling Well">
+            <span class="feeling-emoji">🤒</span>
+            <span data-i18n="feel_unwell">Not Feeling Well</span>
+          </button>
+          <button type="button" class="feeling-choice urgent" data-code="critical" data-label="Need Urgent Help">
+            <span class="feeling-emoji">🆘</span>
+            <span data-i18n="feel_critical">In Pain / Need Help</span>
+          </button>
+        </div>
+
+        <div class="feeling-note-row">
+          <button type="button" id="feelingMicBtn" class="mic-btn">🎤 <span data-i18n="speak_btn">Speak</span></button>
+          <input type="text" id="feelingNoteInput" placeholder="Optional note for your doctor..." />
+        </div>
+        <div id="feelingError" class="error-box hidden"></div>
+        <button type="button" id="submitFeelingBtn" class="primary-btn full-width" data-i18n="save_feeling_lock">Save Feeling &amp; Lock for 6 Hours</button>
+      </div>
+
+      <div id="feelingLockedBody" class="hidden">
+        <div class="locked-card">
+          <div class="locked-badge">🔒 <span data-i18n="locked_6h">Locked for 6 Hours</span></div>
+          <p id="feelingLockedSummary" class="locked-summary"></p>
+          <p id="feelingLockedCountdown" class="locked-timer"></p>
+        </div>
+        <button type="button" id="closeFeelingModalBtn" class="primary-btn full-width" data-i18n="continue_portal">Continue to Portal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EMERGENCY 108 SOS -->
+  <div id="emergencyModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true">
+    <div class="modal-card emergency-modal-card">
+      <h2>🚨 <span data-i18n="sos_modal_title">EMERGENCY ALERT SENT &amp; CALLING 108</span></h2>
+      <p id="emergencyModalText" class="emergency-modal-desc"></p>
+      <div class="emergency-actions">
+        <a href="tel:108" id="call108Link" class="sos-btn big-call-btn">📞 <span data-i18n="dial_108">Dial 108 Now</span></a>
+        <button type="button" id="closeEmergencyModalBtn" class="secondary-btn" data-i18n="close_btn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="google_translate_element" class="google-translate-hidden" aria-hidden="true"></div>
+  <script>
+    window.googleTranslateElementInit = function () {
+      new google.translate.TranslateElement({
+        pageLanguage: "en",
+        includedLanguages: "en,hi,kn",
+        autoDisplay: false
+      }, "google_translate_element");
+    };
+  </script>
+  <script async src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+  <script src="/static/js/i18n.js"></script>
+  <script src="/static/js/voice.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

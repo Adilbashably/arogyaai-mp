@@ -1,0 +1,12 @@
+.env
+.venv/
+.venv-*/
+__pycache__/
+*.py[cod]
+arogya_local.db
+arogya_test_suite.db
+uploads/**
+build/
+dist/
+.git/
+.sf/

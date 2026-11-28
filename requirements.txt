@@ -1,0 +1,5 @@
+Flask==3.0.3
+requests==2.32.2
+python-dotenv==0.21.0
+Pillow==10.3.0
+pyinstaller==6.22.3
