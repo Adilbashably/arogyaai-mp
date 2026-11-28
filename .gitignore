@@ -9,5 +9,4 @@ uploads/*
 build/
 dist/
 .vercel/
-public/static/
 .sf/
