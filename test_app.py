@@ -78,6 +78,9 @@ def run_tests():
 
     # 2. Health, Chatbot (EN/HI/KN), Doctor Chat, OCR, Food
     home_html = app.test_client().get("/").get_data(as_text=True)
+    static_css = app.test_client().get("/static/css/styles.css")
+    assert static_css.status_code == 200
+    assert b".app-shell" in static_css.data
     assert "When is my next appointment?" in home_html
     assert "List my current medicines" in home_html
     assert "Who are my assigned doctors" in home_html

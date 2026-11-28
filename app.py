@@ -5,7 +5,7 @@ import webbrowser
 from datetime import datetime
 from functools import wraps
 from urllib.parse import urlsplit
-from flask import Flask, abort, jsonify, render_template, request, session
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session
 from werkzeug.utils import secure_filename
 
 import config
@@ -29,6 +29,11 @@ app = Flask(
     ),
 )
 app.secret_key = config.SECRET_KEY
+
+if os.getenv("VERCEL") == "1":
+    @app.route("/static/<path:filename>")
+    def serve_vercel_static(filename):
+        return send_from_directory(config.RESOURCE_DIR / "static", filename)
 
 db = DatabaseManager()
 if os.getenv("VERCEL") == "1" and not db.use_supabase:
