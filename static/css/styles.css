@@ -1068,8 +1068,6 @@ input:focus, textarea:focus, select:focus {
 
 .report-result h3 { margin: 0 0 8px; }
 .report-result p { white-space: pre-wrap; }
-.google-translate-hidden { position: absolute; left: -10000px; top: auto; }
-
 @keyframes rise-in {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }

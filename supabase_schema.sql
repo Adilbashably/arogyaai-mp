@@ -1,5 +1,5 @@
 -- Arogya AI - Elderly Care Portal: Supabase PostgreSQL Schema
--- Run this SQL in your Supabase SQL Editor to create all tables.
+-- Run this SQL in your Supabase SQL Editor to create or update the schema.
 
 create table if not exists app_users (
   id text primary key,
@@ -12,11 +12,15 @@ create table if not exists app_users (
   font_scale text default 'large',
   assigned_doctor_id text,
   age integer,
+  gender text default '',
   blood_group text,
   medical_conditions text,
   is_active boolean default true,
   created_at timestamptz default now()
 );
+
+alter table app_users
+  add column if not exists gender text default '';
 
 create table if not exists patient_doctors (
   id bigserial primary key,
@@ -87,11 +91,17 @@ create table if not exists doctor_peer_messages (
 create table if not exists chatbot_messages (
   id bigserial primary key,
   patient_id text not null references app_users(id) on delete cascade,
-  sender text not null check (sender in ('patient', 'bot')),
+  sender text not null check (sender in ('patient', 'doctor', 'admin', 'bot')),
   message_text text not null,
   language text default 'en',
   created_at timestamptz not null default now()
 );
+
+alter table chatbot_messages
+  drop constraint if exists chatbot_messages_sender_check;
+alter table chatbot_messages
+  add constraint chatbot_messages_sender_check
+  check (sender in ('patient', 'doctor', 'admin', 'bot'));
 
 create table if not exists prescriptions (
   id bigserial primary key,

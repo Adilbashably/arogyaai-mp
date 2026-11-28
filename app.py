@@ -1,8 +1,10 @@
 import os
+import re
 import threading
 import webbrowser
 from datetime import datetime
 from functools import wraps
+from urllib.parse import urlsplit
 from flask import Flask, abort, jsonify, render_template, request, session
 from werkzeug.utils import secure_filename
 
@@ -33,6 +35,25 @@ if os.getenv("VERCEL") == "1" and not db.use_supabase:
     raise RuntimeError(
         "Vercel requires a reachable Supabase database. Set SUPABASE_URL and SUPABASE_KEY."
     )
+
+
+def is_google_maps_link(value: str) -> bool:
+    try:
+        parsed = urlsplit(value)
+        hostname = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or parsed.username or parsed.password:
+            return False
+        if hostname == "maps.app.goo.gl" or re.fullmatch(
+            r"maps\.google\.[a-z]{2,3}(?:\.[a-z]{2})?", hostname
+        ):
+            return True
+        if hostname == "goo.gl":
+            return parsed.path.startswith("/maps/")
+        if re.fullmatch(r"(?:www\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?", hostname):
+            return parsed.path == "/maps" or parsed.path.startswith("/maps/")
+    except ValueError:
+        return False
+    return False
 
 
 def current_user():
@@ -148,6 +169,7 @@ def api_register():
     password = (data.get("password") or "").strip()
     full_name = (data.get("full_name") or "").strip()
     phone = (data.get("phone") or "").strip()
+    gender = (data.get("gender") or "").strip().lower()
     age = int(data.get("age") or 65)
     blood_group = (data.get("blood_group") or "O+").strip()
     conditions = (data.get("conditions") or "General Elderly Care").strip()
@@ -155,8 +177,12 @@ def api_register():
 
     if not username or not password or not full_name:
         return jsonify({"error": "Name, username, and password are required."}), 400
+    if gender not in ("", "female", "male", "other", "prefer_not_to_say"):
+        return jsonify({"error": "Select a valid gender."}), 400
 
-    created, err = db.register_patient(username, password, full_name, phone, age, blood_group, conditions, lang)
+    created, err = db.register_patient(
+        username, password, full_name, phone, age, blood_group, conditions, lang, gender=gender
+    )
     if err:
         return jsonify({"error": err}), 400
     session["user_id"] = created["id"]
@@ -684,13 +710,18 @@ def api_admin_create_patient(u):
     username = (data.get("username") or "").strip()
     password = (data.get("password") or "").strip()
     phone = (data.get("phone") or "").strip()
+    gender = (data.get("gender") or "").strip().lower()
     age = int(data.get("age") or 70)
     blood_group = (data.get("blood_group") or "O+").strip()
     conditions = (data.get("conditions") or "General Elderly Care").strip()
     doctor_ids = data.get("doctor_ids") or ["doc1"]
     if not full_name or not username or not password:
         return jsonify({"error": "Full name, username, and password are required."}), 400
-    pat, err = db.register_patient(username, password, full_name, phone, age, blood_group, conditions, "en", doctor_ids)
+    if gender not in ("", "female", "male", "other", "prefer_not_to_say"):
+        return jsonify({"error": "Select a valid gender."}), 400
+    pat, err = db.register_patient(
+        username, password, full_name, phone, age, blood_group, conditions, "en", doctor_ids, gender
+    )
     if err:
         return jsonify({"error": err}), 400
     return jsonify({"ok": True, "patient": {k: v for k, v in pat.items() if k != "password"}})
@@ -732,6 +763,9 @@ def api_admin_add_food(u):
     required = ("name", "hospital_nearby", "address", "city")
     if any(not (data.get(k) or "").strip() for k in required):
         return jsonify({"error": "Name, nearby hospital, address, and city are required."}), 400
+    maps_link = (data.get("maps_query") or "").strip()
+    if not is_google_maps_link(maps_link):
+        return jsonify({"error": "A valid Google Maps link is required."}), 400
     created = db.add_food_facility(
         data["name"],
         data["hospital_nearby"],
@@ -742,7 +776,7 @@ def api_admin_add_food(u):
         data.get("meal_cost", "Free"),
         data.get("meal_details", "Nutritious vegetarian senior citizen meal"),
         data.get("contact_phone", "+91-108"),
-        data.get("maps_query", ""),
+        maps_link,
     )
     return jsonify({"ok": True, "facility": created})
 
@@ -761,6 +795,10 @@ def api_admin_manage_food(u, facility_id):
     required = ("name", "hospital_nearby", "address", "city")
     if any(not (data.get(key) or "").strip() for key in required):
         return jsonify({"error": "Name, nearby hospital, address, and city are required."}), 400
+    maps_link = (data.get("maps_query") or "").strip()
+    if not is_google_maps_link(maps_link):
+        return jsonify({"error": "A valid Google Maps link is required."}), 400
+    data["maps_query"] = maps_link
     updated = db.update_food_facility(facility_id, data)
     if not updated:
         return jsonify({"error": "Food counter not found."}), 404

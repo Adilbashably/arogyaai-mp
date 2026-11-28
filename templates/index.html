@@ -88,7 +88,7 @@
         </div>
         <div class="hero-highlights">
           <div class="highlight-box">💛 <strong data-i18n="feat_checkin">6-Hour Daily Check-In</strong><br /><small data-i18n="feat_checkin_d">Auto popup on login, shared with doctors &amp; admin</small></div>
-          <div class="highlight-box">🎙️ <strong data-i18n="feat_voice">Voice-to-Talk AI &amp; Doctor</strong><br /><small data-i18n="feat_voice_d">Speak naturally in English, Hindi, or Bengali</small></div>
+          <div class="highlight-box">🎙️ <strong data-i18n="feat_voice">Voice-to-Talk AI &amp; Doctor</strong><br /><small data-i18n="feat_voice_d">Speak naturally in English, Hindi, or Kannada</small></div>
           <div class="highlight-box">🚨 <strong data-i18n="feat_sos">Instant 108 SOS</strong><br /><small data-i18n="feat_sos_d">Alerts assigned doctors, admin &amp; dials 108</small></div>
         </div>
       </section>
@@ -193,6 +193,16 @@
             </label>
           </div>
           <label>
+            <span><span data-i18n="gender_label">Gender</span> <small data-i18n="gender_optional">(optional)</small></span>
+            <select id="regGender">
+              <option value="" data-i18n="gender_select">Select gender</option>
+              <option value="female" data-i18n="gender_female">Female</option>
+              <option value="male" data-i18n="gender_male">Male</option>
+              <option value="other" data-i18n="gender_other">Other</option>
+              <option value="prefer_not_to_say" data-i18n="gender_prefer_not_to_say">Prefer not to say</option>
+            </select>
+          </label>
+          <label>
             <span data-i18n="conditions_label">Health Conditions</span>
             <input type="text" id="regConditions" placeholder="e.g. Blood Pressure, Diabetes" />
           </label>
@@ -200,16 +210,19 @@
           <button type="submit" class="primary-btn full-width" data-i18n="create_account">Create Patient Account</button>
         </form>
 
-        <div class="demo-box">
+        <div id="demoAccountsBox" class="demo-box">
           <p class="demo-title" data-i18n="quick_demo">Quick Demo Accounts (1-Click Sign In):</p>
           <div class="demo-grid">
-            <button type="button" class="demo-chip" data-role="patient" data-user="patient1" data-pass="1234">👴 Patient: Ramesh (1234)</button>
-            <button type="button" class="demo-chip" data-role="patient" data-user="patient2" data-pass="1234">👵 Patient: Meera (1234)</button>
+            <button type="button" class="demo-chip" data-role="patient" data-user="patient1" data-pass="1234">👤 Patient: Ramesh (1234)</button>
+            <button type="button" class="demo-chip" data-role="patient" data-user="patient2" data-pass="1234">👤 Patient: Meera (1234)</button>
             <button type="button" class="demo-chip" data-role="doctor" data-user="doc1" data-pass="1234">🩺 Doctor: Dr. Ananya (1234)</button>
             <button type="button" class="demo-chip" data-role="doctor" data-user="doc2" data-pass="1234">🩺 Doctor: Dr. Rajesh (1234)</button>
             <button type="button" class="demo-chip" data-role="admin" data-user="admin" data-pass="admin123">🛡️ Admin (admin123)</button>
           </div>
         </div>
+        <p id="cloudLoginNotice" class="panel-sub hidden" data-i18n="demo_accounts_local_only">
+          Quick demo accounts are only available with local SQLite. To use Supabase, sign in with an account already provisioned in your project.
+        </p>
       </section>
     </main>
 
@@ -217,7 +230,7 @@
     <main id="patientView" class="portal-main hidden">
       <section class="status-strip" id="patientStatusStrip">
         <div class="status-strip-info">
-          <span class="status-avatar">👴</span>
+          <span class="status-avatar">👤</span>
           <div>
             <strong id="patientWelcomeName">Welcome</strong>
             <div id="feelingBadgeLine" class="feeling-badge-line"></div>
@@ -674,7 +687,7 @@
           </div>
 
           <div class="info-card">
-            <h3>👴 Create New Patient</h3>
+            <h3>👤 Create New Patient</h3>
             <form id="adminCreatePatientForm" class="stack-form">
               <label><span>Patient Full Name</span><input type="text" id="newPatName" required placeholder="e.g. Mohan Lal" /></label>
               <div class="grid-2">
@@ -685,6 +698,16 @@
                 <label><span>Age</span><input type="number" id="newPatAge" value="70" /></label>
                 <label><span>Phone</span><input type="text" id="newPatPhone" placeholder="+91-98..." /></label>
               </div>
+              <label>
+                <span><span data-i18n="gender_label">Gender</span> <small data-i18n="gender_optional">(optional)</small></span>
+                <select id="newPatGender">
+                  <option value="" data-i18n="gender_select">Select gender</option>
+                  <option value="female" data-i18n="gender_female">Female</option>
+                  <option value="male" data-i18n="gender_male">Male</option>
+                  <option value="other" data-i18n="gender_other">Other</option>
+                  <option value="prefer_not_to_say" data-i18n="gender_prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </label>
               <label><span>Medical Conditions</span><input type="text" id="newPatCond" placeholder="Diabetes, BP" /></label>
               <div>
                 <strong style="font-size:0.88em;">Assign Doctors (Multiple Allowed):</strong>
@@ -714,6 +737,7 @@
               <label><span>Counter / Kitchen Name</span><input type="text" id="foodName" required placeholder="e.g. Seva Annapurna Center" /></label>
               <label><span>Nearby Hospital</span><input type="text" id="foodHospital" required placeholder="e.g. Fortis / Apollo Hospital" /></label>
               <label><span>Full Street Address</span><input type="text" id="foodAddress" required placeholder="e.g. Gate 2, Main Road" /></label>
+              <label><span>Google Maps Link</span><input type="url" id="foodMapsLink" required placeholder="https://maps.app.goo.gl/..." /></label>
               <div class="grid-2">
                 <label><span>City</span><input type="text" id="foodCity" required placeholder="e.g. Bengaluru" /></label>
                 <label><span>Distance</span><input type="text" id="foodDist" value="0.3 km" /></label>
@@ -794,11 +818,13 @@
           <div class="info-card">
             <h3>🗄️ Supabase Cloud Database Connection</h3>
             <p class="panel-sub">Currently running on <strong id="supabaseModeText">Local SQLite</strong>. Enter your Supabase Project URL &amp; Key to sync with Supabase PostgreSQL.</p>
+            <p id="supabaseConnectionError" class="small-label hidden" role="status"></p>
             <form id="supabaseConfigForm" class="stack-form">
               <label><span>Supabase URL</span><input type="url" id="sbUrlInput" placeholder="https://your-project.supabase.co" /></label>
               <label><span>Supabase Key</span><input type="password" id="sbKeyInput" placeholder="eyJ..." /></label>
               <div id="sbStatusMsg" class="small-label"></div>
               <button type="submit" class="primary-btn">Connect &amp; Save Supabase</button>
+              <button type="button" id="useSqliteBtn" class="secondary-btn" data-i18n="switch_to_sqlite">Use Local SQLite Demo Mode</button>
             </form>
           </div>
         </div>
@@ -866,17 +892,6 @@
     </div>
   </div>
 
-  <div id="google_translate_element" class="google-translate-hidden" aria-hidden="true"></div>
-  <script>
-    window.googleTranslateElementInit = function () {
-      new google.translate.TranslateElement({
-        pageLanguage: "en",
-        includedLanguages: "en,hi,kn",
-        autoDisplay: false
-      }, "google_translate_element");
-    };
-  </script>
-  <script async src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
   <script src="/static/js/i18n.js"></script>
   <script src="/static/js/voice.js"></script>
   <script src="/static/js/app.js"></script>

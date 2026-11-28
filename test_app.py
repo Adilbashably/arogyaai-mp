@@ -10,6 +10,9 @@ test_db = Path(tempfile.gettempdir()) / "arogya_test_suite.db"
 if test_db.exists():
     test_db.unlink()
 config.LOCAL_DB_PATH = test_db
+config.SUPABASE_URL = "https://configured-project.supabase.co"
+config.SUPABASE_KEY = "test-key"
+config.DATABASE_BACKEND = "sqlite"
 
 from app import app, db
 from ai_ocr import (
@@ -19,14 +22,36 @@ from ai_ocr import (
     generate_speech_audio,
     simplify_prescription_text,
 )
+from db import DatabaseManager
 db.__init__()
+assert db.use_supabase is False
+assert db.get_mode()["backend"] == "Local SQLite"
 
 
 def run_tests():
+    registration_client = app.test_client()
+    registration = registration_client.post(
+        "/api/register",
+        json={
+            "username": "gender_patient",
+            "password": "test-password",
+            "full_name": "Gender Test Patient",
+            "gender": "female",
+        },
+    )
+    assert registration.status_code == 200, registration.get_json()
+    assert registration.get_json()["user"]["gender"] == "female"
+
     # 1. Patient login & 6-hour feeling lock test
     c_pat = app.test_client()
     r = c_pat.post("/api/login", json={"username": "patient1", "password": "1234"})
     assert r.status_code == 200, r.get_json()
+    for language in ("en", "hi", "kn"):
+        preference_response = c_pat.post("/api/preferences", json={"language": language})
+        assert preference_response.status_code == 200
+        assert preference_response.get_json()["user"]["language"] == language
+    c_pat.post("/api/preferences", json={"language": "en"})
+
     for language, text in (("en", "Hello"), ("hi", "नमस्ते"), ("kn", "ನಮಸ್ಕಾರ")):
         with patch("app.generate_speech_audio", return_value={"data": "dGVzdA==", "mime_type": "audio/wav"}) as speech_mock:
             speech_response = c_pat.post("/api/speech", json={"text": text, "language": language})
@@ -51,7 +76,7 @@ def run_tests():
     r_locked = c_pat.post("/api/feeling", json={"feeling_code": "unwell", "feeling_label": "Not Feeling Well"})
     assert r_locked.status_code == 423, f"Expected 423 Locked, got {r_locked.status_code}"
 
-    # 2. Health, Chatbot (EN/HI/BN), Doctor Chat, OCR, Food
+    # 2. Health, Chatbot (EN/HI/KN), Doctor Chat, OCR, Food
     home_html = app.test_client().get("/").get_data(as_text=True)
     assert "When is my next appointment?" in home_html
     assert "List my current medicines" in home_html
@@ -59,14 +84,17 @@ def run_tests():
     assert '<option value="en">English</option>' in home_html
     assert '<option value="kn">ಕನ್ನಡ (Kannada)</option>' in home_html
     assert '<option value="hi">हिन्दी (Hindi)</option>' in home_html
-    assert 'includedLanguages: "en,hi,kn"' in home_html
+    assert "translate.google.com" not in home_html
+    assert "google.translate" not in home_html
     assert '<option value="bn">' not in home_html
+    assert 'id="regGender"' in home_html
+    assert 'id="newPatGender"' in home_html
 
     assert c_pat.get("/api/health").status_code == 200
     r_bp = c_pat.post("/api/health", json={"bp_systolic": 124, "bp_diastolic": 78, "blood_sugar": 118, "heart_rate": 72, "notes": "Test"})
     assert r_bp.status_code == 403, "Patients must not be able to update their vitals"
 
-    for lang in ("en", "hi", "bn"):
+    for lang in ("en", "hi", "kn"):
         r_bot = c_pat.post("/api/chatbot", json={"message_text": "Tell me about my blood pressure", "language": lang})
         assert r_bot.status_code == 200
         assert len(r_bot.get_json()["bot_message"]["message_text"]) > 10
@@ -104,10 +132,10 @@ def run_tests():
     assert "AI explanation" in r_ai_report.get_json()["prescription"]["simplified_summary"]
     r_unicode = c_pat.post(
         "/api/chatbot",
-        json={"message_text": "আমার খাবার কী?", "language": "bn"},
+        json={"message_text": "ನನ್ನ ಔಷಧಿಗಳು ಯಾವುವು?", "language": "kn"},
     )
     assert r_unicode.status_code == 200
-    assert r_unicode.get_json()["user_message"]["message_text"] == "আমার খাবার কী?"
+    assert r_unicode.get_json()["user_message"]["message_text"] == "ನನ್ನ ಔಷಧಿಗಳು ಯಾವುವು?"
 
     unknown_med = simplify_prescription_text("Tab UnknownDrug 20mg - 1-0-0", "en")
     assert "Purpose not identified from the medicine name." in unknown_med["medicines"][0]["purpose"]
@@ -338,6 +366,18 @@ def run_tests():
     # 5. Admin sees patient's locked feeling status + emergency alert, and acknowledges alert
     c_adm = app.test_client()
     assert c_adm.post("/api/login", json={"username": "admin", "password": "admin123"}).status_code == 200
+    created_patient_response = c_adm.post(
+        "/api/admin/create-patient",
+        json={
+            "username": "admin_gender_patient",
+            "password": "test-password",
+            "full_name": "Admin Created Patient",
+            "gender": "other",
+            "doctor_ids": ["doc1"],
+        },
+    )
+    assert created_patient_response.status_code == 200, created_patient_response.get_json()
+    assert created_patient_response.get_json()["patient"]["gender"] == "other"
     assert c_adm.post(
         "/api/health",
         json={"patient_id": "pat1", "bp_systolic": 120, "bp_diastolic": 80},
@@ -352,12 +392,33 @@ def run_tests():
 
     food = adm_dash["food_facilities"][0]
     assert c_pat.put(f"/api/admin/food/{food['id']}", json=dict(food, name="Unauthorized")).status_code == 403
-    updated = dict(food, name="Test Updated Counter")
-    assert c_adm.put(f"/api/admin/food/{food['id']}", json=updated).status_code == 200
+    maps_link = "https://maps.app.goo.gl/example"
+    updated = dict(food, name="Test Updated Counter", maps_query=maps_link)
+    update_response = c_adm.put(f"/api/admin/food/{food['id']}", json=updated)
+    assert update_response.status_code == 200
+    assert update_response.get_json()["facility"]["maps_query"] == maps_link
+    assert c_adm.put(
+        f"/api/admin/food/{food['id']}", json=dict(updated, maps_query="https://example.com/")
+    ).status_code == 400
     assert any(
-        item["name"] == "Test Updated Counter"
+        item["name"] == "Test Updated Counter" and item["maps_query"] == maps_link
         for item in c_adm.get("/api/admin/dashboard").get_json()["food_facilities"]
     )
+    new_food = {
+        "name": "Test Food Counter",
+        "hospital_nearby": "Test Hospital",
+        "address": "1 Test Road",
+        "city": "Test City",
+        "maps_query": maps_link,
+    }
+    assert c_adm.post(
+        "/api/admin/food", json=dict(new_food, maps_query="https://example.com/")
+    ).status_code == 400
+    created_food_response = c_adm.post("/api/admin/food", json=new_food)
+    assert created_food_response.status_code == 200
+    created_food = created_food_response.get_json()["facility"]
+    assert created_food["maps_query"] == maps_link
+    assert c_adm.delete(f"/api/admin/food/{created_food['id']}").status_code == 200
     assert c_adm.delete(f"/api/admin/food/{food['id']}").status_code == 200
     assert c_adm.delete(f"/api/admin/food/{food['id']}").status_code == 404
 
@@ -369,6 +430,31 @@ def run_tests():
     assert app.test_client().get("/login").status_code == 200
     for role in ("patient", "doctor", "admin"):
         assert app.test_client().get(f"/login/{role}").status_code == 200
+
+    with tempfile.TemporaryDirectory() as runtime_dir:
+        runtime_path = Path(runtime_dir)
+        env_path = runtime_path / ".env"
+        env_path.write_text(
+            "GEMINI_API_KEY=keep-this-setting\nPORT=5000\nSUPABASE_URL=https://old.example\nSUPABASE_KEY=old-key\n",
+            encoding="utf-8",
+        )
+        manager = object.__new__(DatabaseManager)
+        manager.use_supabase = False
+        manager.last_error = ""
+        with patch("db.config.RUNTIME_DIR", runtime_path), patch(
+            "db.SupabaseREST.test_connection", return_value=(True, "Connected to Supabase")
+        ):
+            connected, _ = manager.reconfigure_supabase("https://new.example", "new-key")
+            saved_env = env_path.read_text(encoding="utf-8")
+            assert "GEMINI_API_KEY=keep-this-setting" in saved_env
+            assert "PORT=5000" in saved_env
+            assert "SUPABASE_URL=https://new.example" in saved_env
+            assert "SUPABASE_KEY=new-key" in saved_env
+            assert "DATABASE_BACKEND=auto" in saved_env
+            manager.reconfigure_supabase("", "")
+        assert connected is True
+        saved_env = env_path.read_text(encoding="utf-8")
+        assert "DATABASE_BACKEND=sqlite" in saved_env
 
     print("ALL INTEGRATION ASSERTIONS PASSED!")
 

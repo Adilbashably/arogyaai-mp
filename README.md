@@ -36,12 +36,13 @@ The app opens at `http://127.0.0.1:5000`. Sign in from the home page and choose 
 
 ## Connecting Supabase
 1. Run `supabase_schema.sql` in your Supabase SQL Editor.
-2. Either configure `SUPABASE_URL` and `SUPABASE_KEY` in `.env` (see `.env.example`), or sign in as `admin` and enter your Supabase credentials directly in the Admin Control Center.
+2. Either configure `SUPABASE_URL` and `SUPABASE_KEY` in `.env` (see `.env.example`), or sign in as `admin` and enter your Supabase credentials directly in the Admin Control Center. By default, configured Supabase is selected; to use the local database and demo logins instead, set `DATABASE_BACKEND=sqlite` in `.env` and restart the app, or select **Use Local SQLite Demo Mode** in the admin panel. Remove that setting or change it to `auto` to use Supabase again.
+3. Connecting Supabase does not copy local SQLite users or demo data. The quick demo accounts are only available in local mode; register a patient account or provision your own admin and doctor accounts in Supabase before signing in. Do not use the demo credentials in production.
 
 ## Gemini AI and Languages
 Copy `.env.example` to `.env` and set `GEMINI_API_KEY` to a newly generated key. The key must stay private and must not be committed. `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. Every chatbot question is sent to Gemini, including general and health-related questions; the chatbot reports a setup or service error rather than substituting a canned answer if Gemini is unavailable. Gemini is also used for prescription image OCR and report explanations; AI explanations are informational and should be confirmed with a clinician. If Gemini is not configured, report scanning shows the basic text-extraction summary.
 
-The language selector is limited to English, Hindi, and Kannada and uses Google Translate for page translation, so it needs an internet connection. Text fields accept Unicode input. Speech input uses the browser's English (India), Hindi, or Kannada speech recognition. Spoken output uses a matching browser voice when available; otherwise, signed-in users can use Gemini TTS (`GEMINI_TTS_MODEL`, default `gemini-3.8-flash-lite-tts`) for all three languages. This fallback needs internet access, a valid Gemini API key with TTS access, and uses Gemini API quota.
+The language selector supports English, Hindi, and Kannada using the app's built-in interface translations; no Google Translate widget is used. Text fields accept Unicode input, and chatbot and prescription explanations use the selected language. Speech input uses the browser's English (India), Hindi, or Kannada speech recognition. Spoken output uses a matching browser voice when available; otherwise, signed-in users can use Gemini TTS (`GEMINI_TTS_MODEL`, default `gemini-3.8-flash-lite-tts`) for all three languages. This fallback needs internet access, a valid Gemini API key with TTS access, and uses Gemini API quota.
 
 ## Deploying on Vercel
 1. Push this project to GitHub. Keep `.env`, local databases, uploads, virtual environments, and build outputs out of the repository; the root `.gitignore` and `.vercelignore` exclude these local files.

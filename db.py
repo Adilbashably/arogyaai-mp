@@ -98,33 +98,49 @@ class DatabaseManager:
         self.use_supabase = False
         self.last_error = ""
         self._init_sqlite()
-        if self.sb.enabled():
+        if config.DATABASE_BACKEND != "sqlite" and self.sb.enabled():
             ok, msg = self.sb.test_connection()
             if ok:
                 self.use_supabase = True
             else:
                 self.last_error = f"Supabase unreachable ({msg}); using local SQLite."
 
+    def _save_runtime_settings(self, values: Dict[str, str]) -> None:
+        env_path = config.RUNTIME_DIR / ".env"
+        existing_lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+        lines = []
+        written = set()
+        for line in existing_lines:
+            name = line.partition("=")[0].strip()
+            if name in values:
+                if name not in written:
+                    lines.append(f"{name}={values[name]}")
+                    written.add(name)
+            else:
+                lines.append(line)
+        lines.extend(f"{name}={value}" for name, value in values.items() if name not in written)
+        env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
     def reconfigure_supabase(self, url: str, key: str) -> Tuple[bool, str]:
         url = url.strip().rstrip("/")
         key = key.strip()
         if not url or not key:
+            self._save_runtime_settings({"DATABASE_BACKEND": "sqlite"})
             self.use_supabase = False
             self.sb = SupabaseREST("", "")
+            self.last_error = ""
             return True, "Switched to Local SQLite mode."
         candidate = SupabaseREST(url, key)
         ok, msg = candidate.test_connection()
         if ok:
+            self._save_runtime_settings({
+                "SUPABASE_URL": url,
+                "SUPABASE_KEY": key,
+                "DATABASE_BACKEND": "auto",
+            })
             self.sb = candidate
             self.use_supabase = True
             self.last_error = ""
-            env_path = config.RUNTIME_DIR / ".env"
-            lines = [
-                f"SUPABASE_URL={url}",
-                f"SUPABASE_KEY={key}",
-                f"PORT={config.PORT}",
-            ]
-            env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             return True, "Connected to Supabase and saved to .env!"
         return False, f"Supabase connection failed: {msg}"
 
@@ -153,6 +169,7 @@ class DatabaseManager:
                     font_scale TEXT DEFAULT 'large',
                     assigned_doctor_id TEXT DEFAULT '',
                     age INTEGER DEFAULT 70,
+                    gender TEXT DEFAULT '',
                     blood_group TEXT DEFAULT 'O+',
                     medical_conditions TEXT DEFAULT '',
                     is_active INTEGER DEFAULT 1,
@@ -221,7 +238,7 @@ class DatabaseManager:
                 CREATE TABLE IF NOT EXISTS chatbot_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     patient_id TEXT NOT NULL,
-                    sender TEXT NOT NULL,
+                    sender TEXT NOT NULL CHECK (sender IN ('patient', 'doctor', 'admin', 'bot')),
                     message_text TEXT NOT NULL,
                     language TEXT DEFAULT 'en',
                     created_at TEXT NOT NULL
@@ -266,6 +283,7 @@ class DatabaseManager:
             )
             # Migrate existing DBs safely if columns were added
             self._ensure_column(conn, "app_users", "is_active", "INTEGER DEFAULT 1")
+            self._ensure_column(conn, "app_users", "gender", "TEXT DEFAULT ''")
             self._ensure_column(conn, "health_metrics", "recorded_by", "TEXT DEFAULT ''")
             self._ensure_column(conn, "appointments", "created_by_role", "TEXT DEFAULT 'patient'")
             self._ensure_column(conn, "appointments", "doctor_note", "TEXT DEFAULT ''")
@@ -297,7 +315,7 @@ class DatabaseManager:
             ("admin1", "admin", "admin123", "admin", "Arogya Care Admin", "+91-90000-00108", "en", "normal", "", 38, "O+", "Portal Administrator", 1, now_iso),
             ("pat1", "patient1", "1234", "patient", "Ramesh Sharma", "+91-98765-43210", "en", "large", "doc1", 72, "O+", "Hypertension, Type 2 Diabetes", 1, now_iso),
             ("pat2", "patient2", "1234", "patient", "Meera Devi", "+91-98765-12345", "hi", "large", "doc1", 68, "B+", "Arthritis, Mild Cholesterol", 1, now_iso),
-            ("pat3", "patient3", "1234", "patient", "Subhash Chatterjee", "+91-98301-99887", "bn", "large", "doc2", 75, "A+", "Cardiac Care, Blood Pressure", 1, now_iso),
+            ("pat3", "patient3", "1234", "patient", "Subhash Chatterjee", "+91-98301-99887", "kn", "large", "doc2", 75, "A+", "Cardiac Care, Blood Pressure", 1, now_iso),
         ]
         conn.executemany(
             """INSERT INTO app_users (id, username, password, role, full_name, phone, language, font_scale,
@@ -483,6 +501,7 @@ class DatabaseManager:
         conditions: str,
         language: str = "en",
         doctor_ids: Optional[List[str]] = None,
+        gender: str = "",
     ) -> Tuple[Optional[Dict[str, Any]], str]:
         if self.get_user_by_username(username):
             return None, "Username already exists."
@@ -499,6 +518,7 @@ class DatabaseManager:
             "font_scale": "large",
             "assigned_doctor_id": docs[0],
             "age": age,
+            "gender": gender,
             "blood_group": blood_group,
             "medical_conditions": conditions,
             "is_active": True if self.use_supabase else 1,
@@ -510,9 +530,9 @@ class DatabaseManager:
             with self._conn() as conn:
                 conn.execute(
                     """INSERT INTO app_users (id, username, password, role, full_name, phone, language, font_scale,
-                       assigned_doctor_id, age, blood_group, medical_conditions, is_active, created_at)
+                       assigned_doctor_id, age, gender, blood_group, medical_conditions, is_active, created_at)
                        VALUES (:id, :username, :password, :role, :full_name, :phone, :language, :font_scale,
-                       :assigned_doctor_id, :age, :blood_group, :medical_conditions, :is_active, :created_at)""",
+                       :assigned_doctor_id, :age, :gender, :blood_group, :medical_conditions, :is_active, :created_at)""",
                     payload,
                 )
             created = payload
@@ -561,7 +581,7 @@ class DatabaseManager:
 
     def update_user_preferences(self, user_id: str, language: Optional[str] = None, font_scale: Optional[str] = None) -> None:
         updates: Dict[str, Any] = {}
-        if language in ("en", "hi", "bn"):
+        if language in ("en", "hi", "kn"):
             updates["language"] = language
         if font_scale in ("normal", "large", "xlarge", "huge"):
             updates["font_scale"] = font_scale

@@ -32,6 +32,9 @@ if os.getenv("VERCEL") != "1":
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+DATABASE_BACKEND = os.getenv("DATABASE_BACKEND", "auto").strip().lower()
+if DATABASE_BACKEND not in ("auto", "sqlite"):
+    raise ValueError("DATABASE_BACKEND must be 'auto' or 'sqlite'.")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()

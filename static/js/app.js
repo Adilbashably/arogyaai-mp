@@ -3,6 +3,7 @@
   const state = {
     user: null,
     lang: localStorage.getItem("arogya_lang") || "en",
+    dbBackend: "Local SQLite",
     expectedRole: document.body.dataset.loginRole || "",
     font: localStorage.getItem("arogya_font") || "large",
     activeModule: "my_health",
@@ -61,18 +62,32 @@
     })[char]);
   }
 
-  /* ========== LANGUAGE & FONT ========== */
-  function setGoogleTranslateLanguage(lang, attempt = 0) {
-    if (lang !== state.lang) return;
-    const combo = document.querySelector(".goog-te-combo");
-    if (combo) {
-      combo.value = lang;
-      combo.dispatchEvent(new Event("change"));
-    } else if (attempt < 12) {
-      window.setTimeout(() => setGoogleTranslateLanguage(lang, attempt + 1), 250);
-    }
+  function normalizeGoogleMapsLink(value) {
+    try {
+      const url = new URL(String(value || "").trim());
+      const hostname = url.hostname.toLowerCase();
+      if (url.protocol !== "https:" || url.username || url.password) return "";
+      if (
+        hostname === "maps.app.goo.gl" ||
+        /^maps\.google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(hostname)
+      ) return url.href;
+      if (hostname === "goo.gl" && url.pathname.startsWith("/maps/")) return url.href;
+      if (
+        /^(www\.)?google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(hostname) &&
+        (url.pathname === "/maps" || url.pathname.startsWith("/maps/"))
+      ) return url.href;
+    } catch { /* Invalid URL; legacy entries use a generated Maps search instead. */ }
+    return "";
   }
 
+  function foodMapsUrl(facility) {
+    const directLink = normalizeGoogleMapsLink(facility.maps_query);
+    if (directLink) return directLink;
+    const query = facility.maps_query || `${facility.name}, ${facility.address}, ${facility.city}`;
+    return `https://maps.google.com/?q=${encodeURIComponent(query)}`;
+  }
+
+  /* ========== LANGUAGE & FONT ========== */
   function applyLanguage(lang) {
     const select = el("langSelect");
     state.lang = [...select.options].some((option) => option.value === lang) ? lang : "en";
@@ -86,7 +101,6 @@
       if (typeof val === "string") node.textContent = val;
     });
     updateVoiceToggleLabel();
-    setGoogleTranslateLanguage(state.lang);
   }
 
   function applyFontScale(scale) {
@@ -169,7 +183,7 @@
       ? `Sign in to your ${roleNames[state.expectedRole].toLowerCase()} portal.`
       : "Patient, Doctor, and Admin Portal Login";
     document.querySelectorAll(".demo-chip").forEach((button) => {
-      button.classList.toggle("hidden", !state.expectedRole || button.dataset.role !== state.expectedRole);
+      button.classList.toggle("hidden", !!state.expectedRole && button.dataset.role !== state.expectedRole);
     });
     if (tab === "register" && allowRegister) {
       el("tabRegisterBtn").classList.add("active");
@@ -182,6 +196,12 @@
       showEl("loginForm");
       hideEl("registerForm");
     }
+
+  }
+
+  function updateDemoLoginNotice() {
+    const cloudDatabase = state.dbBackend === "Supabase";
+    if (el("cloudLoginNotice")) el("cloudLoginNotice").classList.toggle("hidden", !cloudDatabase);
   }
 
   function showRoleLogin(role, tab = "login") {
@@ -369,7 +389,7 @@
 
       el("patientProfileCard").innerHTML = pat
         ? `<p><strong>Name:</strong> ${pat.full_name}</p>
-           <p><strong>Age:</strong> ${pat.age} yrs &nbsp;|&nbsp; <strong>Blood Group:</strong> ${pat.blood_group || "—"}</p>
+           <p><strong>Age:</strong> ${pat.age} yrs &nbsp;|&nbsp; <strong>${t("gender_label")}:</strong> ${pat.gender ? t(`gender_${pat.gender}`) : "—"} &nbsp;|&nbsp; <strong>Blood Group:</strong> ${pat.blood_group || "—"}</p>
            <p><strong>Conditions:</strong> ${pat.medical_conditions || "None listed"}</p>`
         : "";
 
@@ -579,8 +599,7 @@
 
       box.innerHTML = items.length
         ? items.map((f) => {
-          const mapsQuery = f.maps_query || `${f.name}, ${f.address}, ${f.city}`;
-          const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(mapsQuery)}`;
+          const mapsUrl = foodMapsUrl(f);
           const speech = `${f.name}, near ${f.hospital_nearby} in ${f.city}. Cost: ${f.meal_cost}. Timings: ${f.timings}. Meals: ${f.meal_details}. Address: ${f.address}.`;
           return `<div class="info-card">
             <div class="modal-header">
@@ -594,7 +613,7 @@
             <p><strong>Address:</strong> ${f.address}, ${f.city}</p>
             <div class="food-action-row">
               <a href="tel:${f.contact_phone}" class="secondary-btn">📞 Call ${f.contact_phone}</a>
-              <a href="${mapsUrl}" target="_blank" rel="noopener" class="gmaps-btn">📍 Navigate in Google Maps</a>
+              <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="gmaps-btn">📍 Navigate in Google Maps</a>
             </div>
           </div>`;
         }).join("")
@@ -720,8 +739,10 @@
         const vitals = p.latest_metric
           ? `BP: ${p.latest_metric.bp_systolic}/${p.latest_metric.bp_diastolic} • Sugar: ${p.latest_metric.blood_sugar || "—"}`
           : "No vitals yet";
+        const gender = p.gender ? t(`gender_${p.gender}`) : "—";
         return `<div class="item-row">
           <strong>${p.full_name} (Age ${p.age})</strong>
+          <small>${t("gender_label")}: ${escapeHtml(gender)}</small>
           <div>${badge} ${lock}</div>
           ${latest && latest.note ? `<div><em>"${latest.note}"</em></div>` : ""}
           <small>${vitals}</small>
@@ -893,9 +914,14 @@
   async function loadAdminDashboard(fromPoll = false) {
     try {
       const data = await api("/api/admin/dashboard");
-      const dbMode = data.db ? data.db.backend : "Local SQLite";
+      const dbStatus = data.db || {};
+      const dbMode = dbStatus.backend || "Local SQLite";
       el("adminDbBadge").textContent = `Database Active: ${dbMode}`;
       if (el("supabaseModeText")) el("supabaseModeText").textContent = dbMode;
+      if (el("supabaseConnectionError")) {
+        el("supabaseConnectionError").textContent = dbStatus.last_error || "";
+        el("supabaseConnectionError").classList.toggle("hidden", !dbStatus.last_error);
+      }
 
       renderEmergencyBanner("adminEmergencyBanner", data.alerts, loadAdminDashboard);
 
@@ -940,6 +966,7 @@
         const tablets = p.prescriptions && p.prescriptions.length
           ? p.prescriptions.map((rx) => (rx.medicines || []).map((m) => m.name).join(", ")).join(" | ")
           : "None";
+        const gender = p.gender ? t(`gender_${p.gender}`) : "—";
         const assignedIds = new Set((p.assigned_doctors || []).map((d) => String(d.id)));
         const docCheckboxes = docs.map((d) =>
           `<label style="display:flex;align-items:center;gap:4px;font-size:0.82em;">
@@ -947,7 +974,7 @@
               ${assignedIds.has(String(d.id)) ? "checked" : ""}> ${d.full_name}
           </label>`).join("");
         return `<tr>
-          <td><strong>${p.full_name}</strong><br><small>Age ${p.age} • ${p.phone || "—"}<br>${p.medical_conditions || "—"}</small></td>
+          <td><strong>${p.full_name}</strong><br><small>Age ${p.age} • ${t("gender_label")}: ${escapeHtml(gender)} • ${p.phone || "—"}<br>${p.medical_conditions || "—"}</small></td>
           <td>
             <div class="row-wrap" style="gap:4px;">${docCheckboxes}</div>
             <button type="button" class="mini-btn save-assign-btn" data-patient="${p.id}" style="margin-top:4px;">💾 Save Assignment</button>
@@ -1010,13 +1037,12 @@
       const adminFoodList = el("adminFoodList");
       if (adminFoodList) {
         adminFoodList.innerHTML = (data.food_facilities || []).map((f) => {
-          const mapsQuery = f.maps_query || `${f.name}, ${f.address}, ${f.city}`;
-          const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent(mapsQuery)}`;
+          const mapsUrl = foodMapsUrl(f);
           return `<div class="item-row">
             <strong>🍲 ${escapeHtml(f.name)} — ${escapeHtml(f.city)}</strong>
             <small>${escapeHtml(f.hospital_nearby)} | ${escapeHtml(f.meal_cost)} | ${escapeHtml(f.timings)}</small>
             <div class="row-wrap">
-              <a href="${mapsUrl}" target="_blank" rel="noopener" class="gmaps-btn">📍 Google Maps</a>
+              <a href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" class="gmaps-btn">📍 Google Maps</a>
               <button type="button" class="mini-btn edit-food-btn" data-id="${escapeHtml(f.id)}">Edit</button>
               <button type="button" class="mini-btn delete-food-btn" data-id="${escapeHtml(f.id)}">Delete</button>
             </div>
@@ -1030,6 +1056,7 @@
             el("foodName").value = facility.name || "";
             el("foodHospital").value = facility.hospital_nearby || "";
             el("foodAddress").value = facility.address || "";
+            el("foodMapsLink").value = normalizeGoogleMapsLink(facility.maps_query);
             el("foodCity").value = facility.city || "";
             el("foodDist").value = facility.distance_km || "";
             el("foodTimings").value = facility.timings || "";
@@ -1124,6 +1151,11 @@
     // Demo chips
     document.querySelectorAll(".demo-chip").forEach((btn) =>
       btn.onclick = async () => {
+        if (state.dbBackend === "Supabase") {
+          el("loginError").textContent = t("demo_accounts_local_only");
+          el("loginError").classList.remove("hidden");
+          return;
+        }
         try {
           const res = await api("/api/login", {
             method: "POST",
@@ -1154,6 +1186,7 @@
             username: el("regUsername").value,
             password: el("regPassword").value,
             age: el("regAge").value,
+            gender: el("regGender").value,
             phone: el("regPhone").value,
             conditions: el("regConditions").value,
             language: state.lang,
@@ -1344,6 +1377,7 @@
     );
     el("ocrForm").onsubmit = async (e) => {
       e.preventDefault();
+      window.ArogyaVoice.prepareAudioPlayback();
       const result = el("ocrResult");
       const resultText = el("ocrResultText");
       const resultSource = el("ocrResultSource");
@@ -1545,6 +1579,7 @@
             username: el("newPatUser").value,
             password: el("newPatPass").value,
             age: el("newPatAge").value,
+            gender: el("newPatGender").value,
             phone: el("newPatPhone").value,
             conditions: el("newPatCond").value,
             doctor_ids: selectedDocs,
@@ -1577,7 +1612,7 @@
           meal_cost: el("foodCost").value,
           meal_details: el("foodDetails").value,
           contact_phone: el("foodPhone").value,
-          maps_query: `${name}, ${address}, ${city}`,
+          maps_query: el("foodMapsLink").value.trim(),
         };
         const editingId = state.editingFoodId;
         await api(editingId ? `/api/admin/food/${encodeURIComponent(editingId)}` : "/api/admin/food", {
@@ -1614,7 +1649,24 @@
           body: JSON.stringify({ url: el("sbUrlInput").value, key: el("sbKeyInput").value }),
         });
         msgEl.textContent = res.message;
+        if (res.db && res.db.backend) {
+          state.dbBackend = res.db.backend;
+          updateDemoLoginNotice();
+        }
         loadAdminDashboard();
+      } catch (err) {
+        msgEl.textContent = err.message;
+      }
+    };
+    el("useSqliteBtn").onclick = async () => {
+      const msgEl = el("sbStatusMsg");
+      try {
+        const res = await api("/api/admin/supabase-config", {
+          method: "POST",
+          body: JSON.stringify({ url: "", key: "" }),
+        });
+        msgEl.textContent = res.message;
+        window.location.reload();
       } catch (err) {
         msgEl.textContent = err.message;
       }
@@ -1636,6 +1688,8 @@
 
     try {
       const status = await api("/api/status");
+      state.dbBackend = (status.db && status.db.backend) || "Local SQLite";
+      updateDemoLoginNotice();
       if (status.user) {
         showPortalForUser(status.user, false);
       }

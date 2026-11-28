@@ -11,6 +11,7 @@
   let activeRecognition = null;
   let activeAudio = null;
   let activeAudioContext = null;
+  let activeAudioContextReady = null;
   let activeAudioSource = null;
   let speechRequestId = 0;
   let isShrunk = false;
@@ -69,7 +70,48 @@
     applyShrinkState();
   }
 
-  function stopSpeaking() {
+  function resumeAudioContext(context) {
+    if (context.state === "running") return Promise.resolve(true);
+    if (activeAudioContext === context && activeAudioContextReady) return activeAudioContextReady;
+    let resume;
+    try {
+      resume = context.resume();
+    } catch (error) {
+      console.warn("Could not resume Web Audio playback:", error);
+      return Promise.resolve(false);
+    }
+    const ready = resume.then(
+      () => {
+        const isRunning = context.state === "running";
+        if (!isRunning && activeAudioContext === context) activeAudioContextReady = null;
+        return isRunning;
+      },
+      () => {
+        if (activeAudioContext === context) activeAudioContextReady = null;
+        return false;
+      }
+    );
+    if (activeAudioContext === context) activeAudioContextReady = ready;
+    return ready;
+  }
+
+  function prepareAudioPlayback() {
+    if (!voiceEnabled) return false;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return false;
+    try {
+      if (!activeAudioContext || activeAudioContext.state === "closed") {
+        activeAudioContext = new AudioContextClass();
+        activeAudioContextReady = null;
+      }
+      return resumeAudioContext(activeAudioContext);
+    } catch (error) {
+      console.warn("Could not prepare audio playback:", error);
+      return false;
+    }
+  }
+
+  function stopSpeaking(preserveAudioContext = false) {
     speechRequestId += 1;
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -85,14 +127,43 @@
       } catch (_) {}
       activeAudioSource = null;
     }
-    if (activeAudioContext) {
+    if (activeAudioContext && !preserveAudioContext) {
       const context = activeAudioContext;
       activeAudioContext = null;
+      activeAudioContextReady = null;
       context.close().catch(() => {});
     }
   }
 
-  async function speakWithGemini(text, lang, requestId, audioContext, contextReady) {
+  function speakWithBrowser(text, locale, voice, requestId, fallbackReason = "") {
+    if (!("speechSynthesis" in window)) return false;
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = locale;
+      if (voice) utter.voice = voice;
+      utter.rate = 0.92;
+      utter.pitch = 1.0;
+      utter.onerror = (event) => {
+        if (requestId === speechRequestId && voiceEnabled) {
+          console.warn("Browser speech playback failed:", event.error);
+          const language = {
+            en: "English",
+            hi: "Hindi",
+            kn: "Kannada",
+          }[locale.split("-")[0]] || "selected language";
+          const geminiError = fallbackReason ? ` Gemini TTS failed: ${fallbackReason}.` : "";
+          showBanner(`${language} voice is unavailable. Install a ${language} speech voice on this device or configure Gemini TTS.${geminiError}`);
+        }
+      };
+      window.speechSynthesis.speak(utter);
+      return true;
+    } catch (error) {
+      console.warn("SpeechSynthesis error:", error);
+      return false;
+    }
+  }
+
+  async function speakWithGemini(text, lang, requestId, audioContext, contextReady, fallback) {
     try {
       const response = await fetch("/api/speech", {
         method: "POST",
@@ -119,6 +190,7 @@
             if (activeAudioSource === source) activeAudioSource = null;
             if (activeAudioContext === audioContext) {
               activeAudioContext = null;
+              activeAudioContextReady = null;
               audioContext.close().catch(() => {});
             }
           };
@@ -131,6 +203,7 @@
       }
       if (audioContext && activeAudioContext === audioContext) {
         activeAudioContext = null;
+        activeAudioContextReady = null;
         audioContext.close().catch(() => {});
       }
 
@@ -142,6 +215,12 @@
       await audio.play();
     } catch (error) {
       if (requestId === speechRequestId && voiceEnabled) {
+        if (audioContext && activeAudioContext === audioContext) {
+          activeAudioContext = null;
+          activeAudioContextReady = null;
+          audioContext.close().catch(() => {});
+        }
+        if (fallback && fallback(error.message)) return;
         const language = { en: "English", hi: "Hindi", kn: "Kannada" }[lang] || "English";
         showBanner(
           `${text}\n\n${language} voice playback failed. ${error.message} Install the ${language} speech voice on this device or check Gemini TTS access.`
@@ -159,39 +238,31 @@
     lastSpokenLang = lang;
     showBanner(text);
     if (!voiceEnabled) return;
-    stopSpeaking();
+    stopSpeaking(true);
     const requestId = speechRequestId;
     const locale = getLocale(lang);
     const voice = pickVoice(locale);
     const languageCode = lang.split("-")[0].toLowerCase();
-    if (["en", "hi", "kn"].includes(languageCode) && !voice) {
-      let audioContext = null;
-      let contextReady = null;
+    if (["en", "hi", "kn"].includes(languageCode) && (languageCode !== "en" || !voice)) {
+      let audioContext = activeAudioContext;
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
+      if ((!audioContext || audioContext.state === "closed") && AudioContextClass) {
         try {
           audioContext = new AudioContextClass();
           activeAudioContext = audioContext;
-          contextReady = audioContext.resume().then(() => true, () => false);
+          activeAudioContextReady = null;
         } catch (error) {
           console.warn("Could not initialize Web Audio playback:", error);
         }
       }
-      speakWithGemini(text, languageCode, requestId, audioContext, contextReady);
+      const contextReady = audioContext ? resumeAudioContext(audioContext) : null;
+      const browserFallback = languageCode !== "en"
+        ? (errorMessage) => speakWithBrowser(text, locale, voice, requestId, errorMessage)
+        : null;
+      speakWithGemini(text, languageCode, requestId, audioContext, contextReady, browserFallback);
       return;
     }
-    if (!("speechSynthesis" in window)) return;
-
-    try {
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = locale;
-      if (voice) utter.voice = voice;
-      utter.rate = 0.92;
-      utter.pitch = 1.0;
-      window.speechSynthesis.speak(utter);
-    } catch (e) {
-      console.warn("SpeechSynthesis error:", e);
-    }
+    speakWithBrowser(text, locale, voice, requestId);
   }
 
   function playEmergencyTone() {
@@ -285,6 +356,7 @@
     playEmergencyTone,
     startSpeechToText,
     isEnabled: () => voiceEnabled,
+    prepareAudioPlayback,
     setEnabled: (val) => {
       voiceEnabled = !!val;
       localStorage.setItem("arogya_voice_enabled", voiceEnabled ? "1" : "0");
